@@ -57,7 +57,7 @@ export default function ProjectPage() {
     setBlogPost(null)
 
     const token = localStorage.getItem('access_token')
-    const url = `/api/v1/analyze/${id}/run`
+    const url = `${import.meta.env.VITE_API_URL || ''}/api/v1/analyze/${id}/run`
 
     // Use fetch for SSE with auth header
     fetch(url, {
