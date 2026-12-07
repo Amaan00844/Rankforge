@@ -39,7 +39,7 @@
   --shadow-lg: 0 8px 48px rgba(0,0,0,0.6);
 }
 
-html { font-size: 16px; }
+html { font-size: 16px; scroll-behavior: smooth; }
 
 body {
   font-family: var(--font-body);
@@ -81,6 +81,14 @@ input, textarea {
 @keyframes shimmer { from { background-position: -200% 0; } to { background-position: 200% 0; } }
 @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
 @keyframes slideIn { from { opacity: 0; transform: translateX(-16px); } to { opacity: 1; transform: translateX(0); } }
+@keyframes auroraFloat1 {
+  0%, 100% { transform: translate(0px, 0px) scale(1); }
+  50% { transform: translate(40px, 28px) scale(1.08); }
+}
+@keyframes auroraFloat2 {
+  0%, 100% { transform: translate(0px, 0px) scale(1); }
+  50% { transform: translate(-36px, 22px) scale(1.06); }
+}
 
 .fade-in { animation: fadeIn 0.4s ease forwards; }
 .slide-in { animation: slideIn 0.3s ease forwards; }
