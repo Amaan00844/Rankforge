@@ -52,36 +52,52 @@ Return ONLY this JSON structure (no markdown, no explanation):
             {"role": "user", "content": user_prompt},
         ],
         temperature=0.7,
-        max_tokens=3000,
+        max_tokens=4000,
     )
 
-    raw = response.choices[0].message.content.strip()
+    raw = (response.choices[0].message.content or "").strip()
 
-    # Clean and parse JSON
+    # Clean markdown code fences
     raw = re.sub(r'^```json\s*', '', raw)
     raw = re.sub(r'^```\s*', '', raw)
     raw = re.sub(r'\s*```$', '', raw)
 
-    try:
-        result = json.loads(raw)
-        result["word_count"] = len(result.get("content", "").split())
-        return result
-    except Exception:
-        # Try to extract JSON object
-        match = re.search(r'\{.*\}', raw, re.DOTALL)
-        if match:
-            try:
-                result = json.loads(match.group())
-                result["word_count"] = len(result.get("content", "").split())
-                return result
-            except Exception:
-                pass
+    def _finalize(parsed: dict) -> dict:
+        content = parsed.get("content", "")
+        return {
+            "title": parsed.get("title") or f"Complete Guide to {primary_kw}",
+            "meta_description": (parsed.get("meta_description") or f"Discover everything about {primary_kw}.")[:200],
+            "content": content,
+            "keywords_used": parsed.get("keywords_used") or ([primary_kw] + secondary_kws),
+            "word_count": len(content.split()),
+        }
+
+    # Try strict=False so literal newlines inside JSON strings don't fail parsing
+    for candidate in (raw, (re.search(r'\{.*\}', raw, re.DOTALL) or [None])[0]):
+        if not candidate:
+            continue
+        try:
+            return _finalize(json.loads(candidate, strict=False))
+        except Exception:
+            pass
+
+    # Regex fallback if JSON was truncated or had unescaped quotes inside content
+    title_m = re.search(r'"title"\s*:\s*"((?:[^"\\]|\\.)*)"', raw)
+    meta_m = re.search(r'"meta_description"\s*:\s*"((?:[^"\\]|\\.)*)"', raw)
+    content_m = re.search(r'"content"\s*:\s*"(.*?)(?:"\s*,\s*"keywords_used"|"\s*\}|$)', raw, re.DOTALL)
+    if title_m and content_m:
+        def _unescape(s: str) -> str:
+            return s.replace('\\n', '\n').replace('\\t', '\t').replace('\\"', '"').replace('\\\\', '\\')
+
+        return _finalize({
+            "title": _unescape(title_m.group(1)),
+            "meta_description": _unescape(meta_m.group(1)) if meta_m else "",
+            "content": _unescape(content_m.group(1)),
+        })
 
     # Final fallback
-    return {
+    return _finalize({
         "title": f"Complete Guide to {primary_kw}",
         "meta_description": f"Discover everything about {primary_kw}. Expert insights and tips for {site_title}.",
         "content": raw,
-        "keywords_used": [primary_kw] + secondary_kws,
-        "word_count": len(raw.split()),
-    }
+    })
