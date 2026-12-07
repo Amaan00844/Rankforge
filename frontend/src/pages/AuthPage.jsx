@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useAuthStore } from '../stores/authStore'
 import toast from 'react-hot-toast'
 
@@ -75,14 +75,14 @@ export default function AuthPage() {
 
       <div style={styles.card} className="fade-in">
         {/* Logo */}
-        <div style={styles.logo}>
+        <Link to="/" style={styles.logo}>
           <div style={styles.logoIcon}>
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
               <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" stroke="#6ee7b7" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
             </svg>
           </div>
           <span style={styles.logoText}>RankForge</span>
-        </div>
+        </Link>
 
         <h1 style={styles.title}>
           {mode === 'login' ? 'Welcome back' : 'Create account'}

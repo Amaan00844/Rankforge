@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useAuthStore } from '../stores/authStore'
 import { useProjectStore } from '../stores/projectStore'
 import toast from 'react-hot-toast'
@@ -41,14 +41,14 @@ export default function DashboardPage() {
     <div style={styles.root}>
       {/* Sidebar */}
       <aside style={styles.sidebar}>
-        <div style={styles.logoWrap}>
+        <Link to="/" style={styles.logoWrap}>
           <div style={styles.logoIcon}>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
               <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" stroke="#6ee7b7" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/>
             </svg>
           </div>
           <span style={styles.logoText}>RankForge</span>
-        </div>
+        </Link>
 
         <nav style={styles.nav}>
           <div style={{ ...styles.navItem, ...styles.navItemActive }}>

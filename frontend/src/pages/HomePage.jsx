@@ -126,9 +126,10 @@ export default function HomePage() {
           </div>
 
           <div style={styles.navActions}>
+            <Link to="/dashboard" style={styles.ghostBtn}>Dashboard</Link>
             {token ? (
               <Link to="/dashboard" style={styles.primaryBtn}>
-                Open Dashboard <ArrowRight size={15} />
+                Open Workspace <ArrowRight size={15} />
               </Link>
             ) : (
               <>
