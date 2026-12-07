@@ -292,6 +292,10 @@ export default function HomePage() {
                 <strong style={{ color: 'var(--text)' }}>Google OAuth</strong>, every project, keyword
                 report, and generated blog post stays organized in one fast workspace.
               </p>
+              <div style={styles.founderBadge}>
+                <span style={{ color: 'var(--text3)', fontSize: 12 }}>FOUNDED BY</span>
+                <strong style={{ color: 'var(--text)', fontSize: 14 }}>Amaan Chauhan</strong>
+              </div>
             </div>
           </div>
         </div>
@@ -377,7 +381,7 @@ export default function HomePage() {
             <span style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 15 }}>RankForge</span>
           </div>
           <span style={{ fontSize: 13, color: 'var(--text3)' }}>
-            AI SEO Keyword Research & Blog Generation Platform
+            Built by <strong style={{ color: 'var(--text2)' }}>Amaan Chauhan</strong> · AI SEO Keyword Research & Blog Generation Platform
           </span>
         </div>
       </footer>
@@ -655,6 +659,17 @@ const styles = {
   },
   aboutBody: { display: 'flex', flexDirection: 'column', gap: 16 },
   paragraph: { fontSize: 15, color: 'var(--text2)', lineHeight: 1.75 },
+  founderBadge: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: 10,
+    alignSelf: 'flex-start',
+    marginTop: 4,
+    padding: '8px 14px',
+    borderRadius: 'var(--radius-sm)',
+    background: 'var(--surface)',
+    border: '1px solid var(--border-hover)',
+  },
   eyebrow: {
     display: 'inline-block',
     fontSize: 12,
