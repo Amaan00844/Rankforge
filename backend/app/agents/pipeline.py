@@ -46,7 +46,8 @@ async def node_scrape(state: AgentState) -> dict:
         updates.update(_log({**state, **updates}, f"✅ Scraped: {scraped.get('title', 'No title')}"))
         return updates
     except Exception as e:
-        return {"error": str(e), "status": "failed", "current_step": "scraping"}
+        updates = _log(state, f"❌ Scraping failed: {e}")
+        return {**updates, "error": str(e), "status": "failed", "current_step": "scraping"}
 
 
 async def node_extract_keywords(state: AgentState) -> dict:
@@ -58,7 +59,8 @@ async def node_extract_keywords(state: AgentState) -> dict:
         updates.update(_log({**state, **updates}, f"✅ Found {len(candidates)} keyword candidates"))
         return updates
     except Exception as e:
-        return {"error": str(e), "status": "failed", "current_step": "extracting_keywords"}
+        updates = _log(state, f"❌ Keyword extraction failed: {e}")
+        return {**updates, "error": str(e), "status": "failed", "current_step": "extracting_keywords"}
 
 
 async def node_fetch_seo_data(state: AgentState) -> dict:
@@ -72,7 +74,8 @@ async def node_fetch_seo_data(state: AgentState) -> dict:
         updates.update(_log({**state, **updates}, f"✅ Scored {len(scored)} keywords by SEO opportunity"))
         return updates
     except Exception as e:
-        return {"error": str(e), "status": "failed", "current_step": "fetching_seo_data"}
+        updates = _log(state, f"❌ SEO metrics fetch failed: {e}")
+        return {**updates, "error": str(e), "status": "failed", "current_step": "fetching_seo_data"}
 
 
 async def node_generate_blog(state: AgentState) -> dict:
@@ -85,7 +88,8 @@ async def node_generate_blog(state: AgentState) -> dict:
         updates.update(_log({**state, **updates}, f"✅ Blog post written: {blog.get('word_count', 0)} words"))
         return updates
     except Exception as e:
-        return {"error": str(e), "status": "failed", "current_step": "generating_blog"}
+        updates = _log(state, f"❌ Blog generation failed: {e}")
+        return {**updates, "error": str(e), "status": "failed", "current_step": "generating_blog"}
 
 
 async def node_finalize(state: AgentState) -> dict:
@@ -164,5 +168,14 @@ async def run_agent_pipeline(url: str, project_id: str, run_id: str) -> AsyncGen
                 "error": node_state.get("error", ""),
             }
             yield update
+
+    if current_state.get("status") == "failed" or current_state.get("error"):
+        yield {
+            "node": "error",
+            "step": current_state.get("current_step", "failed"),
+            "status": "failed",
+            "error": current_state.get("error", "Pipeline failed"),
+        }
+        return
 
     yield {"node": "done", "step": "done", "status": "completed", "final_state": current_state}

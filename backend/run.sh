@@ -1,10 +1,7 @@
 #!/bin/bash
-# Exit on error
-set -e
+# RankForge backend startup script
 
-echo "Starting Celery worker in the background..."
-celery -A app.core.celery_app worker --loglevel=info &
-
+echo "=== RankForge Backend Starting ==="
 echo "Starting FastAPI server..."
 # PORT is provided by Render automatically
-uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}
+exec uvicorn app.main:app --host 0.0.0.0 --port "${PORT:-8000}" --log-level info

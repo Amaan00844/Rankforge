@@ -18,24 +18,15 @@ services:
         sync: false
       - key: SYNC_DATABASE_URL
         sync: false
-      - key: REDIS_URL
-        sync: false
-      - key: CELERY_BROKER_URL
-        sync: false
-      - key: CELERY_RESULT_BACKEND
-        sync: false
-      - key: QDRANT_URL
-        sync: false
-      - key: QDRANT_API_KEY
+      - key: GOOGLE_CLIENT_ID
         sync: false
       - key: NVIDIA_API_KEY
         sync: false
       - key: NVIDIA_BASE_URL
         value: "https://integrate.api.nvidia.com/v1"
       - key: NVIDIA_MODEL
-        value: "meta/llama-3.1-70b-instruct"
+        value: "nvidia/nemotron-3.5-bolt-e4b"
       - key: SERPAPI_KEY
         sync: false
       - key: ALLOWED_ORIGINS
         value: "https://frontend-lake-five-56.vercel.app"
-

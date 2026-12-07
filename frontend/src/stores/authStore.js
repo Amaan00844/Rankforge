@@ -27,6 +27,13 @@ export const useAuthStore = create((set, get) => ({
     return data
   },
 
+  googleLogin: async (credential) => {
+    const { data } = await api.post('/auth/google', { credential })
+    localStorage.setItem('access_token', data.access_token)
+    set({ token: data.access_token, user: data.user })
+    return data
+  },
+
   logout: async () => {
     try { await api.post('/auth/logout') } catch {}
     localStorage.removeItem('access_token')

@@ -1,9 +1,10 @@
-from fastapi import APIRouter, Depends, HTTPException, status, Response, Cookie
+from fastapi import APIRouter, Depends, HTTPException, Response, Cookie
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select
 from pydantic import BaseModel, EmailStr, field_validator
 from datetime import datetime, timezone, timedelta
 import hashlib
-import uuid
+import httpx
 
 from app.core.database import get_db
 from app.core.security import (
@@ -11,11 +12,10 @@ from app.core.security import (
     decode_token, get_current_user
 )
 from app.services.user_service import (
-    create_user, authenticate_user, get_user_by_email, get_user_by_id
+    create_user, authenticate_user, get_user_by_email, get_or_create_google_user
 )
 from app.models.models import RefreshToken, User
 from app.core.config import get_settings
-from sqlalchemy import select
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 settings = get_settings()
@@ -39,6 +39,10 @@ class LoginRequest(BaseModel):
     password: str
 
 
+class GoogleAuthRequest(BaseModel):
+    credential: str
+
+
 class TokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
@@ -50,9 +54,75 @@ def _user_dict(user: User) -> dict:
         "id": str(user.id),
         "email": user.email,
         "full_name": user.full_name or "",
+        "avatar_url": user.avatar_url or "",
         "plan": user.plan.value,
         "created_at": user.created_at.isoformat() if user.created_at else None,
     }
+
+
+async def _issue_tokens(user: User, response: Response, db: AsyncSession) -> TokenResponse:
+    """Create access + refresh tokens, persist hashed refresh token, and set cookie."""
+    access_token = create_access_token({"sub": str(user.id)})
+    refresh_token = create_refresh_token({"sub": str(user.id)})
+
+    token_hash = hashlib.sha256(refresh_token.encode()).hexdigest()
+    rt = RefreshToken(
+        user_id=user.id,
+        token_hash=token_hash,
+        expires_at=datetime.now(timezone.utc) + timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS),
+    )
+    db.add(rt)
+    await db.commit()
+
+    is_prod = settings.APP_ENV == "production"
+    response.set_cookie(
+        "refresh_token", refresh_token,
+        httponly=True,
+        secure=is_prod,
+        samesite="none" if is_prod else "lax",
+        max_age=settings.REFRESH_TOKEN_EXPIRE_DAYS * 86400,
+    )
+    return TokenResponse(access_token=access_token, user=_user_dict(user))
+
+
+@router.post("/google", response_model=TokenResponse)
+async def google_auth(req: GoogleAuthRequest, response: Response, db: AsyncSession = Depends(get_db)):
+    """Verify a Google ID token and sign in or register the user in the database."""
+    if not req.credential:
+        raise HTTPException(status_code=400, detail="Missing Google credential")
+
+    async with httpx.AsyncClient(timeout=10.0) as client:
+        resp = await client.get(
+            "https://oauth2.googleapis.com/tokeninfo",
+            params={"id_token": req.credential},
+        )
+
+    if resp.status_code != 200:
+        raise HTTPException(status_code=401, detail="Invalid Google token")
+
+    info = resp.json()
+    if info.get("iss") not in ("accounts.google.com", "https://accounts.google.com"):
+        raise HTTPException(status_code=401, detail="Invalid Google token issuer")
+
+    if settings.GOOGLE_CLIENT_ID and info.get("aud") != settings.GOOGLE_CLIENT_ID:
+        raise HTTPException(status_code=401, detail="Google token audience mismatch")
+
+    if str(info.get("email_verified", "")).lower() != "true":
+        raise HTTPException(status_code=401, detail="Google email is not verified")
+
+    email = info.get("email")
+    google_id = info.get("sub")
+    if not email or not google_id:
+        raise HTTPException(status_code=401, detail="Incomplete Google profile")
+
+    user = await get_or_create_google_user(
+        db,
+        google_id=google_id,
+        email=email,
+        full_name=info.get("name", ""),
+        avatar_url=info.get("picture", ""),
+    )
+    return await _issue_tokens(user, response, db)
 
 
 @router.post("/register", response_model=TokenResponse, status_code=201)
@@ -62,25 +132,7 @@ async def register(req: RegisterRequest, response: Response, db: AsyncSession = 
         raise HTTPException(status_code=400, detail="Email already registered")
 
     user = await create_user(db, req.email, req.password, req.full_name)
-    access_token = create_access_token({"sub": str(user.id)})
-    refresh_token = create_refresh_token({"sub": str(user.id)})
-
-    # Store hashed refresh token
-    token_hash = hashlib.sha256(refresh_token.encode()).hexdigest()
-    rt = RefreshToken(
-        user_id=user.id,
-        token_hash=token_hash,
-        expires_at=datetime.now(timezone.utc) + timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS),
-    )
-    db.add(rt)
-    await db.commit()
-
-    response.set_cookie(
-        "refresh_token", refresh_token,
-        httponly=True, secure=False,  # Set secure=True in production
-        samesite="lax", max_age=settings.REFRESH_TOKEN_EXPIRE_DAYS * 86400,
-    )
-    return TokenResponse(access_token=access_token, user=_user_dict(user))
+    return await _issue_tokens(user, response, db)
 
 
 @router.post("/login", response_model=TokenResponse)
@@ -89,24 +141,7 @@ async def login(req: LoginRequest, response: Response, db: AsyncSession = Depend
     if not user:
         raise HTTPException(status_code=401, detail="Invalid email or password")
 
-    access_token = create_access_token({"sub": str(user.id)})
-    refresh_token = create_refresh_token({"sub": str(user.id)})
-
-    token_hash = hashlib.sha256(refresh_token.encode()).hexdigest()
-    rt = RefreshToken(
-        user_id=user.id,
-        token_hash=token_hash,
-        expires_at=datetime.now(timezone.utc) + timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS),
-    )
-    db.add(rt)
-    await db.commit()
-
-    response.set_cookie(
-        "refresh_token", refresh_token,
-        httponly=True, secure=False,
-        samesite="lax", max_age=settings.REFRESH_TOKEN_EXPIRE_DAYS * 86400,
-    )
-    return TokenResponse(access_token=access_token, user=_user_dict(user))
+    return await _issue_tokens(user, response, db)
 
 
 @router.post("/refresh")

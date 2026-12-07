@@ -64,7 +64,7 @@ async def fetch_keyword_data(keywords: list[str]) -> list[dict]:
 import asyncio
 
 async def _fetch_from_serpapi(keywords: list[str]) -> list[dict]:
-    async def fetch_single(client: httpx.AsyncClient, keyword: str) -> dict:
+    async def fetch_single(client: httpx.AsyncClient, keyword: str) -> tuple[bool, dict]:
         try:
             params = {
                 "engine": "google",
@@ -76,10 +76,8 @@ async def _fetch_from_serpapi(keywords: list[str]) -> list[dict]:
             resp.raise_for_status()
             data = resp.json()
 
-            # Extract related searches as additional signals
             related = data.get("related_searches", [])
-            
-            return {
+            return True, {
                 "keyword": keyword,
                 "search_volume": _estimate_volume_from_serp(data),
                 "difficulty": _estimate_difficulty(data),
@@ -88,13 +86,17 @@ async def _fetch_from_serpapi(keywords: list[str]) -> list[dict]:
                 "related": [r.get("query", "") for r in related[:5]],
             }
         except Exception:
-            return _fallback_keyword_entry(keyword)
+            return False, _fallback_keyword_entry(keyword)
 
     async with httpx.AsyncClient(timeout=30.0) as client:
         tasks = [fetch_single(client, keyword) for keyword in keywords[:25]]
         results = await asyncio.gather(*tasks)
-        
-    return list(results)
+
+    # If SerpAPI failed for all keywords (e.g. invalid key or quota), use AI estimation
+    if not any(ok for ok, _ in results):
+        return await _estimate_keyword_data(keywords)
+
+    return [entry for _, entry in results]
 
 
 async def _estimate_keyword_data(keywords: list[str]) -> list[dict]:

@@ -95,10 +95,13 @@ async def start_analysis(
 
     async def event_stream():
         final_state = None
+        pipeline_error = None
         try:
             async for update in run_agent_pipeline(project.url, project_id, run_id):
                 if update.get("node") == "done":
                     final_state = update.get("final_state", {})
+                elif update.get("node") == "error":
+                    pipeline_error = update.get("error", "Pipeline failed")
                 else:
                     data = json.dumps({
                         "type": "progress",
@@ -108,7 +111,7 @@ async def start_analysis(
                     })
                     yield f"data: {data}\n\n"
 
-            if final_state:
+            if final_state and not pipeline_error:
                 await _save_results(db, project_id, run_id, final_state)
 
                 # Send final results
@@ -129,9 +132,10 @@ async def start_analysis(
                 run_obj = result.scalar_one_or_none()
                 if run_obj:
                     run_obj.status = RunStatus.FAILED
+                    run_obj.error_message = pipeline_error or "Pipeline failed"
                     run_obj.finished_at = datetime.now(timezone.utc)
                 await db.commit()
-                yield f"data: {json.dumps({'type': 'error', 'message': 'Pipeline failed'})}\n\n"
+                yield f"data: {json.dumps({'type': 'error', 'message': pipeline_error or 'Pipeline failed'})}\n\n"
 
         except Exception as e:
             error_data = json.dumps({"type": "error", "message": str(e)})

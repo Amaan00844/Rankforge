@@ -1,14 +1,55 @@
-import { useState } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuthStore } from '../stores/authStore'
 import toast from 'react-hot-toast'
+
+const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID
 
 export default function AuthPage() {
   const [mode, setMode] = useState('login')
   const [form, setForm] = useState({ email: '', password: '', full_name: '' })
   const [loading, setLoading] = useState(false)
-  const { login, register } = useAuthStore()
+  const { login, register, googleLogin } = useAuthStore()
   const navigate = useNavigate()
+  const googleBtnRef = useRef(null)
+
+  useEffect(() => {
+    if (!GOOGLE_CLIENT_ID || !googleBtnRef.current) return
+
+    const initGoogle = () => {
+      if (!window.google?.accounts?.id || !googleBtnRef.current) return false
+      window.google.accounts.id.initialize({
+        client_id: GOOGLE_CLIENT_ID,
+        callback: async (response) => {
+          setLoading(true)
+          try {
+            await googleLogin(response.credential)
+            navigate('/dashboard')
+          } catch (err) {
+            toast.error(err.response?.data?.detail || 'Google sign-in failed')
+          } finally {
+            setLoading(false)
+          }
+        },
+      })
+      googleBtnRef.current.innerHTML = ''
+      window.google.accounts.id.renderButton(googleBtnRef.current, {
+        theme: 'filled_black',
+        size: 'large',
+        width: 360,
+        text: 'continue_with',
+        shape: 'rectangular',
+      })
+      return true
+    }
+
+    if (!initGoogle()) {
+      const timer = setInterval(() => {
+        if (initGoogle()) clearInterval(timer)
+      }, 250)
+      return () => clearInterval(timer)
+    }
+  }, [googleLogin, navigate])
 
   const handle = async (e) => {
     e.preventDefault()
@@ -51,6 +92,17 @@ export default function AuthPage() {
             ? 'Sign in to your SEO workspace'
             : 'Start ranking higher with AI-powered SEO'}
         </p>
+
+        {GOOGLE_CLIENT_ID ? (
+          <div style={styles.googleWrap}>
+            <div ref={googleBtnRef} style={styles.googleBtnContainer} />
+            <div style={styles.divider}>
+              <span style={styles.dividerLine} />
+              <span style={styles.dividerText}>or continue with email</span>
+              <span style={styles.dividerLine} />
+            </div>
+          </div>
+        ) : null}
 
         <form onSubmit={handle} style={styles.form}>
           {mode === 'register' && (
@@ -168,7 +220,31 @@ const styles = {
     color: 'var(--text)', marginBottom: 6,
   },
   subtitle: {
-    fontSize: 14, color: 'var(--text2)', marginBottom: 32,
+    fontSize: 14, color: 'var(--text2)', marginBottom: 24,
+  },
+  googleWrap: {
+    marginBottom: 20,
+  },
+  googleBtnContainer: {
+    display: 'flex',
+    justifyContent: 'center',
+    minHeight: 44,
+  },
+  divider: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: 12,
+    marginTop: 20,
+  },
+  dividerLine: {
+    flex: 1,
+    height: 1,
+    background: 'var(--border)',
+  },
+  dividerText: {
+    fontSize: 12,
+    color: 'var(--text2)',
+    whiteSpace: 'nowrap',
   },
   form: { display: 'flex', flexDirection: 'column', gap: 20 },
   field: { display: 'flex', flexDirection: 'column', gap: 6 },

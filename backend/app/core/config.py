@@ -13,17 +13,11 @@ class Settings(BaseSettings):
     DATABASE_URL: str = "postgresql+asyncpg://rankforge:rankforge_pass@localhost:5432/rankforge_db"
     SYNC_DATABASE_URL: str = "postgresql://rankforge:rankforge_pass@localhost:5432/rankforge_db"
 
-    REDIS_URL: str = "redis://localhost:6379/0"
-    CELERY_BROKER_URL: str = "redis://localhost:6379/1"
-    CELERY_RESULT_BACKEND: str = "redis://localhost:6379/2"
-
-    QDRANT_URL: str = "http://localhost:6333"
-    QDRANT_API_KEY: str = ""
-    QDRANT_COLLECTION: str = "rankforge_keywords"
+    GOOGLE_CLIENT_ID: str = ""
 
     NVIDIA_API_KEY: str = ""
     NVIDIA_BASE_URL: str = "https://integrate.api.nvidia.com/v1"
-    NVIDIA_MODEL: str = "meta/llama-3.1-70b-instruct"
+    NVIDIA_MODEL: str = "nvidia/nemotron-3.5-bolt-e4b"
 
     SERPAPI_KEY: str = ""
     DATAFORSEO_LOGIN: str = ""
@@ -38,6 +32,7 @@ class Settings(BaseSettings):
     class Config:
         env_file = ".env"
         case_sensitive = True
+        extra = "ignore"
 
 
 @lru_cache()

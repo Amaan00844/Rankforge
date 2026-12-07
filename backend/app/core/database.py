@@ -22,8 +22,9 @@ def _build_async_url(url: str) -> tuple[str, dict]:
     parsed = urlparse(url)
     params = parse_qs(parsed.query)
 
-    # Pull out sslmode before asyncpg chokes on it
+    # Pull out sslmode and channel_binding before asyncpg chokes on them
     sslmode = params.pop("sslmode", [None])[0]
+    params.pop("channel_binding", None)
 
     new_query = urlencode({k: v[0] for k, v in params.items()})
     cleaned = urlunparse(parsed._replace(query=new_query))
